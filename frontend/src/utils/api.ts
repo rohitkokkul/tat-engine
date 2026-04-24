@@ -36,6 +36,7 @@ export const getRiskOrders  = (limit = 50, f: Filters = {}) =>
 export const getExecutive   = (f: Filters = {}) => api.get('/metrics/executive', { params: qs(f) });
 export const getFilters     = (f: Filters = {}) => api.get('/filters', { params: qs(f) });
 export const getHealth      = () => api.get('/health');
+export const getReportcard  = (date: string) => api.get('/metrics/reportcard', { params: { date } });
 
 export const uploadFile = (file: File, dryRun = false) => {
   const fd = new FormData();
@@ -56,5 +57,15 @@ export const exportCSV = async (f: Filters = {}) => {
 };
 
 export const wipeData = () => api.delete('/data/wipe');
+
+// Admin - User Management
+export const getUsers = () => api.get('/admin/users');
+export const registerUser = (data: any) => api.post('/admin/users', data);
+export const updateUser = (id: number, data: any) => api.put(`/admin/users/${id}`, data);
+export const deleteUser = (id: number) => api.delete(`/admin/users/${id}`);
+export const getWarehouses = () => api.get('/admin/warehouses');
+export const getUploadHistory = () => api.get('/upload/history');
+export const getDashboardSummary = (f: Filters) => api.get('/dashboard/summary', { params: f });
+export const getKamDashboard = (f: Filters) => api.get('/kam/dashboard', { params: f });
 
 export default api;

@@ -8,13 +8,13 @@ echo "╚═══════════════════════�
 echo ""
 
 # Backend
-echo "▶ Installing backend dependencies..."
+echo "▶ Preparing Go backend..."
 cd "$(dirname "$0")/backend"
-pip install -r requirements.txt -q
-echo "✓ Backend dependencies ready"
+go mod download
+echo "✓ Backend ready"
 
-echo "▶ Starting FastAPI on http://localhost:8000 ..."
-python3 -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload &
+echo "▶ Starting Go Server on http://localhost:8000 ..."
+go run cmd/server/main.go &
 BACKEND_PID=$!
 
 sleep 2
@@ -31,7 +31,7 @@ echo "════════════════════════�
 echo ""
 echo "  ✅  Frontend   → http://localhost:5173"
 echo "  ✅  Backend    → http://localhost:8000"
-echo "  📖  API Docs   → http://localhost:8000/docs"
+echo ""
 echo ""
 echo "  Pages:"
 echo "    /              → Command Center (KPIs + Risk Orders)"

@@ -21,6 +21,7 @@ export const T = {
   blue:    '#3b82f6',
   purple:  '#8b5cf6',
   cyan:    '#06b6d4',
+  orange:  '#f97316',
 };
 
 export const ZONE_COLORS: Record<string, string> = {
@@ -52,10 +53,10 @@ export const sectionTitle: React.CSSProperties = {
 
 // ─── KPI Card ─────────────────────────────────────────────────────────────────
 export const KPI = ({
-  label, value, sub, color = T.blue, delta, alert,
+  label, value, sub, color = T.blue, delta, alert, tooltip,
 }: {
   label: string; value: string | number; sub?: string;
-  color?: string; delta?: string; alert?: boolean;
+  color?: string; delta?: string; alert?: boolean; tooltip?: string;
 }) => (
   <div style={{
     ...cardStyle,
@@ -63,8 +64,15 @@ export const KPI = ({
     background: alert ? 'rgba(220,38,38,0.06)' : T.card,
     padding: '16px 20px',
   }}>
-    <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: T.muted, marginBottom: 8, fontFamily: 'monospace' }}>
-      {label}
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: T.muted, marginBottom: 8, fontFamily: 'monospace' }}>
+        {label}
+      </div>
+      {tooltip && (
+        <div title={tooltip} style={{ cursor: 'help', opacity: 0.5 }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+      )}
     </div>
     <div style={{ fontSize: 30, fontWeight: 800, color: alert ? T.severe : color, lineHeight: 1, letterSpacing: '-1px' }}>
       {value}
@@ -157,11 +165,12 @@ export const SectionHeader = ({ title, sub, right }: {
 
 // ─── Btn ──────────────────────────────────────────────────────────────────────
 export const Btn = ({
-  children, onClick, variant = 'primary', disabled, small, style,
+  children, onClick, variant = 'primary', disabled, small, style, icon,
 }: {
   children: React.ReactNode; onClick?: () => void;
   variant?: 'primary' | 'ghost' | 'danger';
   disabled?: boolean; small?: boolean; style?: React.CSSProperties;
+  icon?: React.ReactNode;
 }) => {
   const vs = {
     primary: { background: T.blue, color: '#fff', border: 'none' },
@@ -170,13 +179,14 @@ export const Btn = ({
   };
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: small ? '5px 12px' : '8px 16px',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+      padding: small ? '5px 12px' : '10px 20px',
       borderRadius: 7, cursor: disabled ? 'not-allowed' : 'pointer',
-      fontSize: small ? 12 : 13, fontWeight: 600, opacity: disabled ? 0.5 : 1,
-      fontFamily: "'DM Sans', sans-serif", transition: 'opacity 0.15s',
+      fontSize: small ? 12 : 13, fontWeight: 700, opacity: disabled ? 0.5 : 1,
+      fontFamily: "'DM Sans', sans-serif", transition: 'all 0.15s',
       ...vs[variant], ...style,
     }}>
+      {icon && <span style={{ display: 'flex' }}>{icon}</span>}
       {children}
     </button>
   );
@@ -184,14 +194,15 @@ export const Btn = ({
 
 // ─── MultiSelect / Filter ───────────────────────────────────────────────────
 export const MultiSelect = ({
-  label, value, options, onChange,
+  label, value, options, onChange, disabled
 }: {
-  label: string; value: string; options: string[]; onChange: (v: string) => void;
+  label: string; value: string; options: string[]; onChange: (v: string) => void; disabled?: boolean;
 }) => {
   const [open, setOpen] = React.useState(false);
   const selected = value ? value.split(',') : [];
   
   const toggle = (opt: string) => {
+    if (disabled) return;
     let next = selected.includes(opt) 
       ? selected.filter(s => s !== opt)
       : [...selected, opt];
@@ -199,21 +210,21 @@ export const MultiSelect = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, position: 'relative', width: 160 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, position: 'relative', width: 160, opacity: disabled ? 0.6 : 1 }}>
       <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: T.muted }}>
         {label}
       </label>
       <div 
-        onClick={() => setOpen(!open)}
+        onClick={() => !disabled && setOpen(!open)}
         style={{
           background: T.raised, border: `1px solid ${T.border}`, borderRadius: 7,
           padding: '7px 10px', color: value ? T.text : T.muted,
-          fontSize: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between',
+          fontSize: 12, cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex', justifyContent: 'space-between',
           alignItems: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
         }}
       >
         <span>{selected.length === 0 ? `All ${label}s` : selected.length === 1 ? selected[0] : `${selected.length} Selected`}</span>
-        <span style={{ fontSize: 8 }}>▼</span>
+        {!disabled && <span style={{ fontSize: 8 }}>▼</span>}
       </div>
       
       {open && (

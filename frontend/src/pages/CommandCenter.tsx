@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { getExecutive, getTrends, wipeData, exportCSV } from '../utils/api';
+import { getDashboardSummary, wipeData, exportCSV } from '../utils/api';
 import { analytics } from '../utils/analytics';
 import type { Filters } from '../utils/api';
 import { KPI, SectionHeader, Spinner, T, cardStyle, ZONE_COLORS, Empty, SoftLoader } from '../components/UI';
@@ -12,10 +12,10 @@ import { Download, RotateCcw } from 'lucide-react';
 import { useFilters } from '../utils/FilterContext';
 
 export default function CommandCenter() {
-  const [data, setData]       = useState<any>(null);
-  const [trends, setTrends]   = useState<any[]>([]);
-  const { filters, setFilters } = useFilters();
-  const [loading, setLoading] = useState(true);
+  const { filters, setFilters, dashboardData, setDashboardData } = useFilters();
+  const [data, setData]       = useState<any>(dashboardData?.overview || null);
+  const [trends, setTrends]   = useState<any[]>(dashboardData?.trends || []);
+  const [loading, setLoading] = useState(!dashboardData);
   const [wiping, setWiping] = useState(false);
 
   const user = JSON.parse(localStorage.getItem('tat_user') || '{}');
@@ -24,25 +24,28 @@ export default function CommandCenter() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [execRes, trendRes] = await Promise.all([
-        getExecutive(filters),
-        getTrends({ group_by: 'date', ...filters })
-      ]);
-      setData(execRes.data);
-      setTrends(trendRes.data.trends || []);
+      const res = await getDashboardSummary(filters);
+      const summary = res.data;
+      setData(summary.overview);
+      setTrends(summary.trends || []);
+      setDashboardData(summary);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
-  }, [filters]);
+  }, [filters, setDashboardData]);
 
   const handleWipe = async () => {
     if (!window.confirm("WARNING: This will permanently delete all order data and logs. Are you sure you want to reset the engine?")) return;
     setWiping(true);
-    try {
+     try {
       await wipeData();
       setData(null);
       load();
       alert("Engine reset successfully.");
-    } catch (e) { console.error(e); alert("Failed to reset engine."); }
+    } catch (e: any) { 
+      console.error(e); 
+      const msg = e.response?.data?.error || e.message || "Unknown error";
+      alert("Failed to reset engine: " + msg); 
+    }
     finally { setWiping(false); }
   };
 
@@ -66,7 +69,7 @@ export default function CommandCenter() {
       <SoftLoader loading={loading} />
       <SectionHeader 
         title="Executive Command Center" 
-        sub="TAT performance monitoring and strategic operation metrics" 
+        sub="TAT performance monitoring and strategic operation metrics (Standard SLA: 24hrs)" 
         right={
           <div style={{ display: 'flex', gap: 10 }}>
             <button 
@@ -123,12 +126,101 @@ export default function CommandCenter() {
 
       {/* KPI Top Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
-        <KPI label="Total Orders" value={kpis.total_orders?.toLocaleString() ?? 0} color={T.blue} />
-        <KPI label="IN TAT Orders" value={kpis.in_tat_orders?.toLocaleString() ?? 0} color={T.safe} />
-        <KPI label="OUT TAT Orders" value={kpis.out_tat_orders?.toLocaleString() ?? 0} color={T.severe} />
-        <KPI label="IN TAT Rate" value={`${(kpis.in_tat_rate ?? 0).toFixed(1)}%`} color={kpis.in_tat_rate > 90 ? T.safe : T.risk} />
-        <KPI label="Warehouses" value={kpis.warehouses ?? 0} color={T.purple} />
-        <KPI label="Channels" value={kpis.channels ?? 0} color={T.cyan} />
+        <KPI 
+          label="Total Orders" 
+          value={kpis.total_orders?.toLocaleString() ?? 0} 
+          color={T.blue} 
+          tooltip="Total volume of orders processed in the selected period"
+        />
+        <KPI 
+          label="IN TAT Orders" 
+          value={kpis.in_tat_orders?.toLocaleString() ?? 0} 
+          color={T.safe} 
+          tooltip="Orders completed within the 24-hour target window"
+        />
+        <KPI 
+          label="OUT TAT Orders" 
+          value={kpis.out_tat_orders?.toLocaleString() ?? 0} 
+          color={T.severe} 
+          tooltip="Orders that exceeded the 24-hour SLA (Delayed Orders)"
+        />
+        <KPI 
+          label="IN TAT Rate" 
+          value={`${(kpis.in_tat_rate ?? 0).toFixed(1)}%`} 
+          color={(kpis.in_tat_rate ?? 0) > 90 ? T.safe : T.risk} 
+          tooltip="Percentage of orders processed on time. High performance target is > 95%"
+        />
+        <KPI 
+          label="Avg Safety Buffer" 
+          value={`${kpis.avg_safety_buffer ?? 0}h`} 
+          color={T.safe} 
+          tooltip="Average hours remaining on the clock when an order was completed. Higher is better."
+        />
+        <KPI 
+          label="Warehouses" 
+          value={kpis.warehouses ?? 0} 
+          color={T.purple} 
+          tooltip="Number of unique warehouse facilities operating in this data"
+        />
+        <KPI 
+          label="Channels" 
+          value={kpis.channels ?? 0} 
+          color={T.cyan} 
+          tooltip="Number of active sales channels (e.g. Marketplace, App, Web)"
+        />
+      </div>
+
+      {/* Advanced IN TAT Intelligence */}
+      <div style={{ ...cardStyle, background: `linear-gradient(135deg, ${T.surface} 0%, ${T.bg} 100%)`, border: `1px solid ${T.safe}20` }}>
+         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+               <div style={{ width: 4, height: 16, background: T.safe, borderRadius: 2 }}></div>
+               <div style={{ fontSize: 12, fontWeight: 800, color: T.text, letterSpacing: 1 }}>ADVANCED IN TAT INTELLIGENCE</div>
+            </div>
+            <div style={{ fontSize: 10, color: T.muted }}>Analyzing the quality of on-time deliveries</div>
+         </div>
+         
+         <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 24 }}>
+            {/* Efficiency Score Card */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ padding: 16, background: `${T.safe}08`, borderRadius: 12, border: `1px solid ${T.safe}15` }}>
+                   <div style={{ fontSize: 10, color: T.muted, marginBottom: 4 }}>Efficiency Score</div>
+                   <div style={{ fontSize: 32, fontWeight: 900, color: T.safe }}>{kpis.efficiency_score}%</div>
+                   <div style={{ fontSize: 10, color: T.dim }}>Combined velocity & stability index</div>
+                </div>
+                <div style={{ padding: 16, background: `${T.blue}08`, borderRadius: 12, border: `1px solid ${T.blue}15` }}>
+                   <div style={{ fontSize: 10, color: T.muted, marginBottom: 4 }}>Avg Safety Buffer</div>
+                   <div style={{ fontSize: 24, fontWeight: 800, color: T.blue }}>{kpis.avg_safety_buffer} hrs</div>
+                   <div style={{ fontSize: 10, color: T.dim }}>Time remaining before SLA breach</div>
+                </div>
+            </div>
+
+            {/* Efficiency Tiers Chart */}
+            <div style={{ background: `${T.surface}50`, padding: 16, borderRadius: 12, border: `1px solid ${T.border}` }}>
+               <div style={{ fontSize: 10, fontWeight: 700, color: T.muted, marginBottom: 16 }}>EFFICIENCY TIERS (IN TAT BREAKDOWN)</div>
+               <div style={{ height: 100, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {[
+                    { label: 'Hyper-Fast (0-25% SLA)', key: 'hyper_fast', color: '#10b981' },
+                    { label: 'Steady (25-75% SLA)', key: 'steady', color: '#3b82f6' },
+                    { label: 'Buffer-Thin (75-100% SLA)', key: 'buffer_thin', color: '#f59e0b' }
+                  ].map(tier => {
+                    const count = kpis.efficiency_tiers?.[tier.key] ?? 0;
+                    const pct = kpis.in_tat_orders > 0 ? (count / kpis.in_tat_orders * 100) : 0;
+                    return (
+                      <div key={tier.key}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, marginBottom: 4 }}>
+                          <span style={{ color: T.text }}>{tier.label}</span>
+                          <span style={{ fontWeight: 700, color: tier.color }}>{count} ({pct.toFixed(1)}%)</span>
+                        </div>
+                        <div style={{ height: 6, background: `${T.border}`, borderRadius: 3, overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${pct}%`, background: tier.color, borderRadius: 3 }}></div>
+                        </div>
+                      </div>
+                    )
+                  })}
+               </div>
+            </div>
+         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: 16 }}>

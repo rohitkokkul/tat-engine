@@ -3,9 +3,10 @@ import Layout from './components/Layout';
 import CommandCenter from './pages/CommandCenter';
 import WarehousePage from './pages/WarehousePage';
 import DistributionPage from './pages/DistributionPage';
-import { TrendsPage, RootCausePage, OptimizationPage, UploadPage, LoginPage } from './pages/OtherPages';
+import { TrendsPage, RootCausePage, OptimizationPage, UploadPage, LoginPage, ReportcardPage, KamBoardPage } from './pages/OtherPages';
 import ClientPage from './pages/ClientPage';
 import StrategicPerformance from './pages/StrategicPerformance';
+import UserManagement from './pages/UserManagement';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const token = localStorage.getItem('tat_token');
@@ -31,6 +32,9 @@ export default function App() {
             <Route path="client"       element={<ClientPage />} />
             <Route path="optimization" element={<OptimizationPage />} />
             <Route path="upload"       element={<UploadPage />} />
+            <Route path="users"        element={<UserManagement />} />
+            <Route path="reportcard"   element={<ReportcardPage />} />
+            <Route path="kam-board"    element={<KamBoardPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

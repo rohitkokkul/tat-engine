@@ -3,25 +3,36 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { T } from './UI';
 import {
   Radar, Upload, BarChart3, GitBranch,
-  TrendingUp, Search, Zap, ChevronLeft, ChevronRight, LogOut, User
+  TrendingUp, Search, Zap, ChevronLeft, ChevronRight, LogOut, User, FileText, ShieldAlert
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const NAV = [
-  { to: '/',            icon: <Radar size={17} />,     label: 'Command Center'       },
-  { to: '/strategic',    icon: <TrendingUp size={17} />,label: 'Strategic Audit'      },
-  { to: '/warehouse',   icon: <BarChart3 size={17} />, label: 'Warehouse Performance'},
-  { to: '/distribution',icon: <GitBranch size={17} />, label: 'Risk & Distribution'  },
-  { to: '/trends',      icon: <TrendingUp size={17} />,label: 'Trends & Cohorts'     },
-  { to: '/root-cause',  icon: <Search size={17} />,    label: 'Root Cause Explorer'  },
-  { to: '/client',      icon: <User size={17} />,      label: 'Client View'          },
-  { to: '/optimization',icon: <Zap size={17} />,       label: 'Optimization Panel'   },
-  { to: '/upload',      icon: <Upload size={17} />,    label: 'Data Upload'          },
+  { to: '/kam-board',   icon: <ShieldAlert size={17} />,label: 'KAM Board',            key: 'kam-board' },
+  { to: '/',            icon: <Radar size={17} />,     label: 'Command Center',       key: 'dashboard' },
+  { to: '/strategic',    icon: <TrendingUp size={17} />,label: 'Strategic Audit',      key: 'dashboard' },
+  { to: '/warehouse',   icon: <BarChart3 size={17} />, label: 'Warehouse Performance',key: 'warehouse' },
+  { to: '/reportcard',  icon: <FileText size={17} />,   label: 'Warehouse Reportcard', key: 'reportcard' },
+  { to: '/distribution',icon: <GitBranch size={17} />, label: 'Risk & Distribution',  key: 'distribution' },
+  { to: '/trends',      icon: <TrendingUp size={17} />,label: 'Trends & Cohorts',     key: 'trends' },
+  { to: '/root-cause',  icon: <Search size={17} />,    label: 'Root Cause Explorer',  key: 'root-cause' },
+  { to: '/client',      icon: <User size={17} />,      label: 'Client View',          key: 'dashboard' },
+  { to: '/optimization',icon: <Zap size={17} />,       label: 'Optimization Panel',   key: 'optimization' },
+  { to: '/upload',      icon: <Upload size={17} />,    label: 'Data Upload',          key: 'upload' },
+  { to: '/users',       icon: <User size={17} />,      label: 'User Management',      key: 'users' },
 ];
 
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const W = collapsed ? 56 : 218;
+
+  const user = JSON.parse(localStorage.getItem('tat_user') || '{}');
+  const allowed = (user.allowed_pages || '').split(',').filter((x: string) => x);
+
+  const filteredNav = NAV.filter(item => {
+    if (user.role === 'ADMIN') return true;
+    return allowed.includes(item.key);
+  });
 
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: T.bg }}>
@@ -60,7 +71,7 @@ export default function Layout() {
 
         {/* Nav */}
         <div style={{ flex: 1, padding: '10px 6px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
-          {NAV.map(item => (
+          {filteredNav.map(item => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} style={({ isActive }) => ({
               display: 'flex', alignItems: 'center',
               gap: 10, padding: collapsed ? '9px 0' : '9px 10px',

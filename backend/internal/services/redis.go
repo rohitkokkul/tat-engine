@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -65,12 +66,17 @@ func InvalidateCache(pattern string) {
 }
 
 func GenerateCacheKey(prefix string, params map[string]string) string {
-	// Simple key generation from map
-	key := prefix
+	var keys []string
 	for k, v := range params {
 		if v != "" {
-			key += fmt.Sprintf(":%s=%s", k, v)
+			keys = append(keys, k)
 		}
+	}
+	sort.Strings(keys)
+
+	key := prefix
+	for _, k := range keys {
+		key += fmt.Sprintf(":%s=%s", k, params[k])
 	}
 	return key
 }

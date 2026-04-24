@@ -15,8 +15,9 @@ export default function FilterBar({ value, onChange, showDate = true }: Props) {
   const [opts, setOpts] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
-    getFilters(value).then(r => setOpts(r.data)).catch(() => {});
-  }, [value]);
+    // Fetch options once on mount to prevent flickering during selection
+    getFilters({}).then(r => setOpts(r.data)).catch(() => {});
+  }, []);
 
   const set = (k: keyof Filters, v: string) => {
     const newVal = v || undefined;
@@ -36,6 +37,9 @@ export default function FilterBar({ value, onChange, showDate = true }: Props) {
     exportCSV(value);
   };
 
+  const user = JSON.parse(localStorage.getItem('tat_user') || '{}');
+  const isWHUser = user.role === 'WH_USER';
+
   const anyActive = Object.values(value).some(Boolean);
 
   return (
@@ -46,7 +50,8 @@ export default function FilterBar({ value, onChange, showDate = true }: Props) {
       marginBottom: 20,
     }}>
       <MultiSelect label="Warehouse" value={value.warehouse || ''}
-        options={opts.warehouse || []} onChange={v => set('warehouse', v)} />
+        options={opts.warehouse || []} onChange={v => set('warehouse', v)}
+        disabled={isWHUser} />
       <MultiSelect label="Channel" value={value.channel || ''}
         options={opts.channel || []} onChange={v => set('channel', v)} />
       <MultiSelect label="Client" value={value.client || ''}

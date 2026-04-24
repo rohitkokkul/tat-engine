@@ -18,10 +18,12 @@ export default function ClientPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // We'll add a new endpoint for client view
       const res = await api.get('/metrics/client', { params: filters });
-      setData(res.data);
-    } catch (e) { console.error(e); }
+      setData(res.data || { clients: [] });
+    } catch (e) { 
+      console.error(e); 
+      setData({ clients: [] });
+    }
     finally { setLoading(false); }
   }, [filters]);
 

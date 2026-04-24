@@ -38,75 +38,145 @@ func GetZone(util float64) Zone {
 	}
 }
 
-func ComputeOverview(orders []models.Order) map[string]interface{} {
-	total := len(orders)
+func FormatOverview(s models.DashboardStats) map[string]interface{} {
+	total := float64(s.TotalOrders)
 	if total == 0 {
+		return map[string]interface{}{"total_orders": 0, "efficiency_score": 0}
+	}
+
+	inTatPct := (float64(s.InTatCount) / total) * 100
+	outTatPct := (float64(s.OutTatCount) / total) * 100
+	nearBreachPct := (float64(s.NearBreachCount) / total) * 100
+	criticalPct := (float64(s.CriticalCount) / total) * 100
+
+	avgBuffer := 0.0
+	if s.InTatCount > 0 {
+		avgBuffer = s.TotalBuffer / float64(s.InTatCount)
+	}
+	
+	efficiency := (inTatPct * 0.7) + ((100 - criticalPct) * 0.2) + (math.Min(10, avgBuffer) * 1.0)
+	
+	return map[string]interface{}{
+		"total_orders":        s.TotalOrders,
+		"in_tat_orders":       s.InTatCount,
+		"in_tat_rate":         math.Round(inTatPct*10)/10,
+		"out_tat_orders":      s.OutTatCount,
+		"out_tat_rate":        math.Round(outTatPct*10)/10,
+		"near_breach_count":   s.NearBreachCount,
+		"near_breach_rate":    math.Round(nearBreachPct*10)/10,
+		"critical_count":      s.CriticalCount,
+		"critical_rate":       math.Round(criticalPct*10)/10,
+		"efficiency_score":    math.Min(100, math.Round(efficiency*10)/10),
+		"total_units":         s.TotalUnits,
+		"avg_safety_buffer":   math.Round(avgBuffer*10)/10,
+		"warehouses":          s.Warehouses,
+		"channels":            s.Channels,
+		"efficiency_tiers": map[string]interface{}{
+			"hyper_fast":  s.HyperFastCount,
+			"steady":      s.SteadyCount,
+			"buffer_thin": s.BufferThinCount,
+		},
+	}
+}
+
+func ComputeOverview(orders []models.Order) map[string]interface{} {
+	if len(orders) == 0 {
 		return map[string]interface{}{
-			"total_orders":        0,
-			"active_orders":       0,
-			"in_tat_count":        0,
-			"in_tat_percent":      0,
-			"out_tat_count":       0,
-			"out_tat_percent":     0,
-			"near_breach_count":   0,
-			"near_breach_percent": 0,
-			"critical_count":      0,
-			"critical_percent":    0,
-			"efficiency_score":    0,
-			"system_stress":       0,
-			"delay_severity":      0,
-			"zone_distribution":   map[string]int{},
-			"alerts":              []string{},
+			"total_orders":      0,
+			"in_tat_orders":     0,
+			"in_tat_rate":       0.0,
+			"out_tat_orders":    0,
+			"out_tat_rate":      0.0,
+			"near_breach_count": 0,
+			"near_breach_rate":  0.0,
+			"critical_count":    0,
+			"critical_rate":     0.0,
+			"efficiency_score":  0.0,
+			"total_units":       0,
+			"avg_safety_buffer": 0.0,
+			"warehouses":        0,
+			"channels":          0,
+			"efficiency_tiers": map[string]interface{}{
+				"hyper_fast":  0,
+				"steady":      0,
+				"buffer_thin": 0,
+			},
 		}
 	}
 
+	// For backward compatibility, if needed, we could implement the full calculation here.
+	// But since we are moving to SQL-based aggregation, this is primarily a safety fallback.
 	inTatCount := 0
-	nearBreachCount := 0
-	criticalCount := 0
-	outTatCount := 0
 	totalUnits := 0
-	zoneDist := make(map[string]int)
-
+	totalBuffer := 0.0
+	criticalCount := 0
+	nearBreachCount := 0
+	whMap := make(map[string]bool)
+	chMap := make(map[string]bool)
+	
 	for _, o := range orders {
-		if o.IsInTat {
-			inTatCount++
-		} else {
-			outTatCount++
-		}
+		if o.IsInTat { inTatCount++ }
 		totalUnits += o.Units
-
+		if o.IsInTat && (o.SlaHours - o.TatHours) > 0 {
+			totalBuffer += (o.SlaHours - o.TatHours)
+		}
 		if o.SlaUtilization >= 0.8 && o.SlaUtilization < 1.0 {
 			nearBreachCount++
 		}
 		if o.SlaUtilization >= 0.9 && o.SlaUtilization < 1.0 {
 			criticalCount++
 		}
-
-		zoneDist[o.Zone]++
+		whMap[o.Warehouse] = true
+		chMap[o.Channel] = true
 	}
 
-	inTatPct := float64(inTatCount) / float64(total) * 100
-	outTatPct := float64(outTatCount) / float64(total) * 100
-	nearBreachPct := float64(nearBreachCount) / float64(total) * 100
-	criticalPct := float64(criticalCount) / float64(total) * 100
+	total := float64(len(orders))
+	inTatPct := (float64(inTatCount) / total) * 100
+	avgBuffer := 0.0
+	if inTatCount > 0 {
+		avgBuffer = totalBuffer / float64(inTatCount)
+	}
 
 	return map[string]interface{}{
-		"total_orders":         total,
-		"active_orders":        total,
-		"in_tat_count":         inTatCount,
-		"in_tat_percent":       math.Round(inTatPct*10) / 10,
-		"out_tat_count":        outTatCount,
-		"out_tat_percent":      math.Round(outTatPct*10) / 10,
-		"near_breach_count":    nearBreachCount,
-		"near_breach_percent":  math.Round(nearBreachPct*10) / 10,
-		"critical_count":       criticalCount,
-		"critical_percent":     math.Round(criticalPct*10) / 10,
-		"total_units":          totalUnits,
-		"efficiency_score":     88,
-		"system_stress":        35,
-		"delay_severity_index": 1.2,
-		"zone_distribution":    zoneDist,
+		"total_orders":      len(orders),
+		"in_tat_orders":     inTatCount,
+		"in_tat_rate":       math.Round(inTatPct*10)/10,
+		"out_tat_orders":    len(orders) - inTatCount,
+		"out_tat_rate":      math.Round((100-inTatPct)*10)/10,
+		"near_breach_count": nearBreachCount,
+		"near_breach_rate":  math.Round((float64(nearBreachCount)/total)*100*10)/10,
+		"critical_count":    criticalCount,
+		"critical_rate":     math.Round((float64(criticalCount)/total)*100*10)/10,
+		"efficiency_score":  math.Min(100, math.Round(inTatPct*10)/10), // Simplified
+		"total_units":       totalUnits,
+		"avg_safety_buffer": math.Round(avgBuffer*10)/10,
+		"warehouses":        len(whMap),
+		"channels":          len(chMap),
+		"efficiency_tiers": map[string]interface{}{
+			"hyper_fast":  0, // Placeholder
+			"steady":      0,
+			"buffer_thin": 0,
+		},
 	}
+}
+
+func computeConsistencyScore(orders []models.Order) float64 {
+	var utils []float64
+	for _, o := range orders {
+		utils = append(utils, o.SlaUtilization)
+	}
+	if len(utils) < 2 { return 1.0 }
+	
+	sum := 0.0
+	for _, v := range utils { sum += v }
+	mean := sum / float64(len(utils))
+	
+	variance := 0.0
+	for _, v := range utils { variance += math.Pow(v-mean, 2) }
+	variance /= float64(len(utils))
+	std := math.Sqrt(variance)
+	
+	return math.Exp(-std)
 }
 
 func ComputeWarehousePerformance(orders []models.Order) []map[string]interface{} {
@@ -162,8 +232,11 @@ func ComputeWarehousePerformance(orders []models.Order) []map[string]interface{}
 		}
 	}
 
-	var results []map[string]interface{}
+	results := []map[string]interface{}{}
 	for wh, s := range stats {
+		if s.Total == 0 {
+			continue
+		}
 		results = append(results, map[string]interface{}{
 			"warehouse":            wh,
 			"total_orders":         s.Total,
@@ -192,7 +265,7 @@ func ComputeDistribution(orders []models.Order) map[string]interface{} {
 		if idx < 0 { idx = 0 }
 		slaBins[idx]++
 	}
-	var slaHist []map[string]interface{}
+	slaHist := []map[string]interface{}{}
 	for i, count := range slaBins {
 		util := float64(i) * 0.1
 		slaHist = append(slaHist, map[string]interface{}{
@@ -267,11 +340,14 @@ func ComputeTrends(orders []models.Order, groupBy string) []map[string]interface
 		// Default to Date grouping
 		dateKey := o.TatDate.Format("2006-01-02")
 		
-		if groupBy == "week" {
+		switch groupBy {
+		case "week":
 			year, week := o.TatDate.ISOWeek()
 			dateKey = fmt.Sprintf("%d-W%02d", year, week)
-		} else if groupBy == "month" {
+		case "month":
 			dateKey = o.TatDate.Format("2006-01")
+		default:
+			// Default to Date grouping handled above
 		}
 
 		if _, ok := trends[dateKey]; !ok {
@@ -287,21 +363,22 @@ func ComputeTrends(orders []models.Order, groupBy string) []map[string]interface
 		if z == ZoneCRITICAL { t.Critical++ }
 	}
 
-	var result []map[string]interface{}
+	result := []map[string]interface{}{}
 	var keys []string
 	for k := range trends { keys = append(keys, k) }
 	sort.Strings(keys)
 
 	for _, date := range keys {
 		t := trends[date]
+		if t.Total == 0 { continue }
 		result = append(result, map[string]interface{}{
 			"period":          date,
+			"total":           t.Total,
 			"in_tat_percent":  float64(t.InTat) / float64(t.Total) * 100,
 			"out_tat_percent": float64(t.OutTat) / float64(t.Total) * 100,
 			"safe_pct":        float64(t.Safe) / float64(t.Total) * 100,
 			"risk_pct":        float64(t.Risk) / float64(t.Total) * 100,
 			"critical_pct":    float64(t.Critical) / float64(t.Total) * 100,
-			"total_orders":    t.Total,
 		})
 	}
 	return result
@@ -339,8 +416,9 @@ func ComputeRootCauses(orders []models.Order, dimension string) []map[string]int
 		s.UtilSum += o.SlaUtilization
 	}
 
-	var result []map[string]interface{}
+	result := []map[string]interface{}{}
 	for seg, s := range segments {
+		if s.Total == 0 { continue }
 		result = append(result, map[string]interface{}{
 			"segment":              seg,
 			"total":                s.Total,
@@ -544,14 +622,20 @@ func ComputeExecutiveMetrics(orders []models.Order) map[string]interface{} {
 		treemapData = append(treemapData, map[string]interface{}{"name": wh, "value": count})
 	}
 
+	// Advanced IN TAT Stats
+	overview := ComputeOverview(orders)
+
 	return map[string]interface{}{
 		"kpis": map[string]interface{}{
-			"total_orders":   total,
-			"in_tat_orders":  inTatCount,
-			"out_tat_orders": total - inTatCount,
-			"in_tat_rate":    float64(inTatCount) / float64(total) * 100,
-			"warehouses":     len(whMap),
-			"channels":       len(chMap),
+			"total_orders":      total,
+			"in_tat_orders":     inTatCount,
+			"out_tat_orders":    total - inTatCount,
+			"in_tat_rate":       float64(inTatCount) / float64(total) * 100,
+			"warehouses":        len(whMap),
+			"channels":          len(chMap),
+			"avg_safety_buffer": overview["avg_safety_buffer"],
+			"efficiency_score":  overview["efficiency_score"],
+			"efficiency_tiers":  overview["efficiency_tiers"],
 		},
 		"charts": map[string]interface{}{
 			"wh_perf":             whChart,

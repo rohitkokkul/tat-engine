@@ -10,12 +10,12 @@ type Order struct {
 	UpdatedAt      time.Time `gorm:"autoUpdateTime:false" json:"updated_at"`
 	
 	// Data Ingestion Spec Fields
-	OrderID        string    `gorm:"column:order_code;size:255" json:"order_id"`
-	TatDate        time.Time `gorm:"index" json:"tat_date"`
-	Warehouse      string    `gorm:"size:100;index" json:"warehouse"`
+	OrderID        string    `gorm:"column:order_code;size:255;index" json:"order_id"`
+	TatDate        time.Time `gorm:"index:idx_order_lookup" json:"tat_date"`
+	Warehouse      string    `gorm:"size:100;index:idx_order_lookup" json:"warehouse"`
 	Channel        string    `gorm:"size:50" json:"channel"`
-	Client         string    `gorm:"size:100" json:"client"`
-	OperationType  string    `gorm:"size:50" json:"operation_type"`
+	Client         string    `gorm:"size:100;index:idx_order_lookup" json:"client"`
+	OperationType  string    `gorm:"size:50;index:idx_order_lookup" json:"operation_type"`
 	Status         string    `gorm:"size:50" json:"status"`
 	Remarks        string    `gorm:"size:255" json:"remarks"`
 	Units          int       `json:"units"`
@@ -57,9 +57,27 @@ type WarehouseRiskFlag struct {
 }
 
 type User struct {
-	ID                uint   `gorm:"primaryKey" json:"id"`
-	Username          string `gorm:"uniqueIndex;size:100" json:"username"`
-	Password          string `json:"-"` // Hashed
-	Role              string `json:"role"` // ADMIN, KAM, WH_USER
-	AssignedWarehouse string `json:"assigned_warehouse"` // For WH_USER
+	ID                uint      `gorm:"primaryKey" json:"id"`
+	Username          string    `gorm:"uniqueIndex;size:50" json:"username"`
+	Password          string    `json:"-"` // Not exposed in JSON
+	Role              string    `gorm:"size:20" json:"role"` // ADMIN, KAM, WH_USER
+	AssignedWarehouse string    `gorm:"size:100" json:"assigned_warehouse"`
+	AllowedPages      string    `json:"allowed_pages"` // Comma-separated list: trends,upload,root-cause,executive
+	LastLogin         time.Time `json:"last_login"`
+}
+
+type DashboardStats struct {
+	TotalOrders      int64   `json:"total_orders"`
+	InTatCount       int64   `json:"in_tat_count"`
+	OutTatCount      int64   `json:"out_tat_count"`
+	NearBreachCount  int64   `json:"near_breach_count"`
+	CriticalCount    int64   `json:"critical_count"`
+	TotalUnits       int64   `json:"total_units"`
+	TotalBuffer      float64 `json:"total_buffer"`
+	AvgUtilization   float64 `json:"avg_utilization"`
+	Warehouses       int64   `json:"warehouses"`
+	Channels         int64   `json:"channels"`
+	HyperFastCount   int64   `json:"hyper_fast_count"`
+	SteadyCount      int64   `json:"steady_count"`
+	BufferThinCount  int64   `json:"buffer_thin_count"`
 }

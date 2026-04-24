@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { getExecutive, getTrends } from '../utils/api';
+import { getDashboardSummary } from '../utils/api';
 import { analytics } from '../utils/analytics';
 import { KPI, SectionHeader, Spinner, T, cardStyle, ZONE_COLORS, Empty, SoftLoader } from '../components/UI';
 import FilterBar from '../components/FilterBar';
@@ -10,23 +10,22 @@ import {
 import { useFilters } from '../utils/FilterContext';
 
 export default function StrategicPerformance() {
-  const [data, setData]       = useState<any>(null);
-  const [trends, setTrends]   = useState<any[]>([]);
-  const { filters, setFilters } = useFilters();
-  const [loading, setLoading] = useState(true);
+  const { filters, setFilters, dashboardData, setDashboardData } = useFilters();
+  const [data, setData]       = useState<any>(dashboardData?.overview || null);
+  const [trends, setTrends]   = useState<any[]>(dashboardData?.trends || []);
+  const [loading, setLoading] = useState(!dashboardData);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [execRes, trendRes] = await Promise.all([
-        getExecutive(filters),
-        getTrends({ group_by: 'date', ...filters })
-      ]);
-      setData(execRes.data);
-      setTrends(trendRes.data.trends || []);
+      const res = await getDashboardSummary(filters);
+      const summary = res.data;
+      setData(summary.overview);
+      setTrends(summary.trends || []);
+      setDashboardData(summary);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
-  }, [filters]);
+  }, [filters, setDashboardData]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -69,7 +68,13 @@ export default function StrategicPerformance() {
                 <XAxis dataKey="period" tick={{ fontSize: 10, fill: T.muted }} />
                 <YAxis yAxisId="left" tick={{ fontSize: 10, fill: T.muted }} />
                 <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fontSize: 10, fill: T.muted }} unit="%" />
-                <Tooltip contentStyle={{ background: T.surface, border: `1px solid ${T.border}` }} />
+                <Tooltip 
+                   contentStyle={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11 }}
+                   formatter={(v: any, n: string) => [
+                     n === "IN TAT %" ? `${Number(v).toFixed(1)}%` : Number(v).toLocaleString(),
+                     n
+                   ]}
+                 />
                 <Bar yAxisId="left" dataKey="total_orders" fill={T.dim} barSize={20} name="Total Orders" radius={[4, 4, 0, 0]} />
                 <Line yAxisId="right" type="monotone" dataKey="in_tat_percent" stroke={T.blue} strokeWidth={2} dot={false} name="IN TAT %" />
               </ComposedChart>
@@ -87,7 +92,10 @@ export default function StrategicPerformance() {
                   stroke={T.card}
                   fill={T.severe}
                 >
-                  <Tooltip contentStyle={{ background: T.surface, border: `1px solid ${T.border}` }} />
+                  <Tooltip 
+                     contentStyle={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11 }}
+                     formatter={(v: any) => [`${Number(v).toLocaleString()} Orders`, "Risk Volume"]}
+                   />
                 </Treemap>
               ) : <Empty label="No risk data" />}
            </ResponsiveContainer>
@@ -103,6 +111,11 @@ export default function StrategicPerformance() {
                  <XAxis type="number" hide domain={[0, 100]} />
                  <YAxis type="category" dataKey="name" tick={{ fontSize: 9, fill: T.muted }} width={100} />
                  <Bar dataKey="rate" fill={T.safe} radius={[0, 4, 4, 0]} barSize={10}>
+                    <Tooltip 
+                       cursor={{ fill: 'transparent' }}
+                       contentStyle={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11 }}
+                       formatter={(v: any) => [`${Number(v).toFixed(1)}%`, "IN TAT Rate"]}
+                    />
                     {(charts.wh_perf || []).map((entry: any, index: number) => (
                       <Cell key={`cell-${index}`} fill={entry.rate > 90 ? T.safe : entry.rate > 80 ? T.risk : T.severe} />
                     ))}
@@ -117,6 +130,11 @@ export default function StrategicPerformance() {
                <BarChart data={(charts.ch_perf || []).slice().sort((a:any, b:any) => b.rate - a.rate)} layout="vertical">
                  <XAxis type="number" hide domain={[0, 100]} />
                  <YAxis type="category" dataKey="name" tick={{ fontSize: 9, fill: T.muted }} width={100} />
+                 <Tooltip 
+                   cursor={{ fill: 'transparent' }}
+                   contentStyle={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11 }}
+                   formatter={(v: any) => [`${Number(v).toFixed(1)}%`, "IN TAT Rate"]}
+                 />
                  <Bar dataKey="rate" fill={T.cyan} radius={[0, 4, 4, 0]} barSize={10} />
                </BarChart>
             </ResponsiveContainer>
